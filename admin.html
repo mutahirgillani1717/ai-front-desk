@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leads Dashboard</title>
+<style>
+  body { margin:0; font-family:"Segoe UI",sans-serif; background:#f1f5f9; color:#0f172a; }
+  header { background:#0f4c81; color:#fff; padding:16px 24px; display:flex; justify-content:space-between; }
+  header a { color:#fff; }
+  main { padding:24px; max-width:1100px; margin:auto; }
+  .cards { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
+  .card { background:#fff; border-radius:12px; padding:16px 24px; min-width:140px; box-shadow:0 2px 8px #0001; }
+  .card b { display:block; font-size:30px; color:#0f4c81; }
+  .wrap { overflow-x:auto; background:#fff; border-radius:12px; }
+  table { width:100%; border-collapse:collapse; }
+  th,td { text-align:left; padding:12px; border-bottom:1px solid #e2e8f0; vertical-align:top; }
+  select { padding:6px; border-radius:6px; }
+</style>
+</head>
+<body>
+<header><b>Software Tech: Leads</b><a href="/api/export">Download for Excel</a></header>
+<main>
+  <div class="cards" id="cards"></div>
+  <div class="wrap"><table>
+    <thead><tr><th>Date</th><th>Name</th><th>Contact</th><th>Need</th><th>Best time</th><th>Status</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</main>
+<script>
+  const STATUS = ["New", "Contacted", "Closed"];
+
+  function make(tag, text) {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    return el;
+  }
+
+  async function load() {
+    const leads = await (await fetch("/api/leads")).json();
+
+    const cards = [["Total", leads.length], ...STATUS.map(s => [s, leads.filter(l => l.status === s).length])];
+    document.getElementById("cards").replaceChildren(...cards.map(([label, n]) => {
+      const card = make("div", label); card.className = "card"; card.prepend(make("b", n));
+      return card;
+    }));
+
+    document.getElementById("rows").replaceChildren(...leads.map(lead => {
+      const row = document.createElement("tr");
+      ["created", "name", "contact", "need", "time"].forEach(k => row.appendChild(make("td", lead[k])));
+      const pick = document.createElement("select");
+      STATUS.forEach(s => pick.add(new Option(s, s, false, s === lead.status)));
+      pick.onchange = async () => {
+        await fetch("/api/leads/" + lead.id, { method: "POST",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: pick.value }) });
+        load();
+      };
+      const cell = document.createElement("td"); cell.appendChild(pick); row.appendChild(cell);
+      return row;
+    }));
+  }
+
+  load();
+  setInterval(() => { if (document.activeElement.tagName !== "SELECT") load(); }, 10000);
+</script>
+</body>
+</html>
